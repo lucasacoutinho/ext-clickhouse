@@ -52,7 +52,7 @@ jobs:
             --exclude='./Makefile.objects' \
             --exclude='./run-tests.php' \
             -cf - . | tar -xf - -C "$RUNNER_TEMP/$package_dir"
-          tar -C "$RUNNER_TEMP" -czf "dist/php_clickhouse-$version-src.tgz" "$package_dir"
+          tar -C "$RUNNER_TEMP" -czf "dist/php_clickhouse-$GITHUB_REF_NAME-src.tgz" "$package_dir"
 
       - name: Upload source package
         uses: softprops/action-gh-release@v3
