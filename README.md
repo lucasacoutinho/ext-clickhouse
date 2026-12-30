@@ -5,7 +5,7 @@
     ships the C++ client inside <code>clickhouse.so</code>.
   </p>
   <p>
-    <a href="https://github.com/lucasacoutinho/ext-clickhouse/actions/workflows/ci.yml"><img alt="Build status" src="https://img.shields.io/github/actions/workflow/status/lucasacoutinho/ext-clickhouse/ci.yml?branch=main&style=for-the-badge&labelColor=000000"></a>
+    <a href="https://github.com/lucasacoutinho/clickhouse-php/actions/workflows/ci.yml"><img alt="Build status" src="https://img.shields.io/github/actions/workflow/status/lucasacoutinho/clickhouse-php/ci.yml?branch=main&style=for-the-badge&labelColor=000000"></a>
     <a href="https://packagist.org/packages/lucasacoutinho/ext-clickhouse"><img alt="Packagist version" src="https://img.shields.io/packagist/v/lucasacoutinho/ext-clickhouse?style=for-the-badge&labelColor=000000"></a>
     <a href="#requirements"><img alt="PHP 7.4 through 8.6" src="https://img.shields.io/badge/PHP-7.4%20to%208.6-777BB4?style=for-the-badge&logo=php&logoColor=white&labelColor=000000"></a>
     <a href="https://github.com/lucasacoutinho/ext-clickhouse/blob/main/LICENSE"><img alt="MIT license" src="https://img.shields.io/github/license/lucasacoutinho/ext-clickhouse?style=for-the-badge&labelColor=000000"></a>
@@ -177,8 +177,8 @@ Clone the initialized submodule, then use the standard PHP extension build
 flow:
 
 ```bash
-git clone --recursive https://github.com/lucasacoutinho/ext-clickhouse.git
-cd ext-clickhouse
+git clone --recurse-submodules https://github.com/lucasacoutinho/clickhouse-php.git
+cd clickhouse-php/native/ext-clickhouse
 
 phpize
 ./configure --enable-clickhouse
@@ -252,12 +252,13 @@ CLICKHOUSE_HOST=127.0.0.1 make test
 ```
 
 The GitHub Actions matrix also runs integration tests, sanitizers, coverage,
-formatting, and clang-tidy on every supported PHP version.
+formatting, and clang-tidy.
 
 ## Contributing
 
-Bug reports and focused pull requests are welcome. Open an
-[issue](https://github.com/lucasacoutinho/ext-clickhouse/issues) with the PHP
+Send changes to [clickhouse-php](https://github.com/lucasacoutinho/clickhouse-php)
+under `native/ext-clickhouse`. Open an
+[issue](https://github.com/lucasacoutinho/clickhouse-php/issues) with the PHP
 version, ClickHouse version, and a minimal reproduction for driver problems.
 
 ## License
