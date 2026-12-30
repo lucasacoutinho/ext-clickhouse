@@ -1,53 +1,26 @@
-<div align="center">
-  <h1>ext-clickhouse</h1>
-  <p>
-    A native ClickHouse client for PHP. It speaks the native TCP protocol and
-    ships the C++ client inside <code>clickhouse.so</code>.
-  </p>
-  <p>
-    <a href="https://github.com/lucasacoutinho/clickhouse-php/actions/workflows/ci.yml"><img alt="Build status" src="https://img.shields.io/github/actions/workflow/status/lucasacoutinho/clickhouse-php/ci.yml?branch=main&style=for-the-badge&labelColor=000000"></a>
-    <a href="https://packagist.org/packages/lucasacoutinho/ext-clickhouse"><img alt="Packagist version" src="https://img.shields.io/packagist/v/lucasacoutinho/ext-clickhouse?style=for-the-badge&labelColor=000000"></a>
-    <a href="#requirements"><img alt="PHP 7.4 through 8.6" src="https://img.shields.io/badge/PHP-7.4%20to%208.6-777BB4?style=for-the-badge&logo=php&logoColor=white&labelColor=000000"></a>
-    <a href="https://github.com/lucasacoutinho/ext-clickhouse/blob/main/LICENSE"><img alt="MIT license" src="https://img.shields.io/github/license/lucasacoutinho/ext-clickhouse?style=for-the-badge&labelColor=000000"></a>
-  </p>
-</div>
+# ClickHouse native client for PHP
 
-## Getting started
+`ext-clickhouse` lets you insert typed columns and read query results one
+block at a time. The extension bundles [clickhouse-cpp](https://github.com/ClickHouse/clickhouse-cpp)
+and supports LZ4 and ZSTD compression.
 
-Install the extension with [PIE](https://github.com/php/pie):
+[Install](https://github.com/lucasacoutinho/clickhouse-php/blob/main/INSTALL.md) · [PHP API](clickhouse.stub.php) · [Packagist](https://packagist.org/packages/lucasacoutinho/ext-clickhouse)
 
-```bash
-pie install lucasacoutinho/ext-clickhouse
-```
+## Run a query
 
-Enable it in `php.ini`:
-
-```ini
-extension=clickhouse
-```
-
-Create a client and check the connection:
+With `extension=clickhouse` enabled, connect to the native TCP port.
+The defaults are port `9000`, database `default`, and user `default` with
+an empty password.
 
 ```php
 use ClickHouse\Driver\Client;
 use ClickHouse\Driver\ClientOptions;
-use ClickHouse\Driver\CompressionMethod;
 
-$client = new Client(new ClientOptions(
-    '127.0.0.1',
-    9000,
-    'default',
-    'default',
-    '',
-    CompressionMethod::LZ4
-));
+$client = new Client(new ClientOptions('127.0.0.1'));
+[$row] = $client->select('SELECT sum(number) AS total FROM numbers(1000)');
 
-$client->ping();
+echo $row['total']; // 499500
 ```
-
-The driver connects to ClickHouse over its native TCP port, usually `9000`.
-It supports LZ4 and ZSTD compression, TLS, typed columns, inserts, and
-block-by-block result streaming without an HTTP or cURL transport.
 
 ## Requirements
 
@@ -57,8 +30,6 @@ block-by-block result streaming without an HTTP or cURL transport.
 | Compiler for source builds | GCC 8+, Clang 7+, or another C++17 compiler |
 | ClickHouse C++ client | Bundled with the extension |
 
-CI builds and tests every supported PHP version.
-
 On PHP 8.1+, `ClickHouse\Driver\CompressionMethod` and
 `ClickHouse\Driver\Type` are native backed enums. PHP 7.4 and 8.0 expose the
 same names as final classes with integer constants. Code can use constants
@@ -67,6 +38,9 @@ return `Type` return integer constants on PHP 7.4 and 8.0, and enum cases on
 PHP 8.1+.
 
 ## Working with data
+
+Build a `Block` with one `Column` for each field in the insert. Use `select()`
+for a small result or `selectByBlock()` to process a large result as it arrives.
 
 ```php
 use ClickHouse\Driver\Block;
@@ -95,10 +69,9 @@ $client->selectByBlock('SELECT * FROM test', function (Block $block): void {
 });
 ```
 
-The public PHP API is declared in
-[`clickhouse.stub.php`](clickhouse.stub.php).
-
 ### Streaming a query
+
+The pull-based cursor API requires version 1.6.4. On 1.6.3, use `selectByBlock()`.
 
 `beginSelect()` starts a query on this client. Each `nextBlock()` returns a
 non-empty `Block`, or `null` at the end. Call `cancel()` if you stop early.
@@ -132,7 +105,7 @@ exceed `PHP_INT_MAX` are returned as decimal strings.
 
 ### Decimal values
 
-Pass strings for exact values. `Column::create('Decimal(6, 2)', ['123'])`
+In 1.6.4, pass strings for exact values. `Column::create('Decimal(6, 2)', ['123'])`
 stores `123.00`. Convert callers that previously supplied scaled integers to
 explicit decimal strings, for example `'1.23'`. Excess fractional digits
 raise `ValidationException`. Precision must be 1 through 38 and scale must
@@ -148,6 +121,8 @@ When SSL is enabled, the client uses system CA locations and SNI unless the
 options override them.
 
 ```php
+use ClickHouse\Driver\CompressionMethod;
+
 $client = new Client(new ClientOptions(
     'host.example.com',
     9440,
@@ -173,8 +148,7 @@ $client = new Client(new ClientOptions(
 
 ## Build from source
 
-Clone the initialized submodule, then use the standard PHP extension build
-flow:
+Clone the repository with its C++ dependency.
 
 ```bash
 git clone --recurse-submodules https://github.com/lucasacoutinho/clickhouse-php.git
@@ -195,53 +169,25 @@ git submodule update --init --recursive
 
 ## Docker
 
-After publication, use the versioned tag for 1.6.4 or the rolling tag for
-the latest published image.
+The native image includes `clickhouse.so`. Use the [PDO image](https://github.com/lucasacoutinho/clickhouse-php/blob/main/INSTALL.md#use-the-php-image)
+if you need both extensions.
 
 ```bash
-docker pull ghcr.io/lucasacoutinho/ext-clickhouse:php8.6-v1.6.4
-docker pull ghcr.io/lucasacoutinho/ext-clickhouse:php8.6-latest
+docker pull ghcr.io/lucasacoutinho/ext-clickhouse:php8.5-v1.6.3
 ```
 
-Build the image locally with a different PHP version when needed:
-
-```bash
-docker build --build-arg PHP_VERSION=8.6 -t ext-clickhouse .
-```
+To build your own image, run `docker build --build-arg PHP_VERSION=8.6 -t ext-clickhouse .`
+from the extension directory.
 
 ## Bundled clickhouse-cpp
 
-The repository pins `clickhouse-cpp` as a git submodule and compiles it into
-`clickhouse.so`. Users do not install or link a separate system copy.
-`phpinfo()` reports the embedded client version.
+This checkout pins [`14782ab`](https://github.com/ClickHouse/clickhouse-cpp/commit/14782abaec50af8a81e6d4f47b434fac0fc77948).
+The library reports version 2.6.2. Check the embedded version with
+`php --ri clickhouse`.
 
-The submodule pins upstream commit `14782abaec50af8a81e6d4f47b434fac0fc77948`.
-The library reports v2.6.2. Since the extension's v1.6.2 release (`cdc6dfc`),
-upstream added validation of FixedString widths, including under LowCardinality.
-This post-tag snapshot preserves DateTime timezone metadata, validates array
-element types and compressed block sizes, flushes the handshake addendum
-before the first query, and reports premature socket EOF as a protocol error.
-It also rejects unbalanced and overly nested type names, reads the ProfileInfo
-flags as bytes, zeroes ServerInfo fields missing from a server Hello, and names
-the CA file or directory when loading it fails.
-
-The build explicitly preserves native Bool values, Abseil-backed wide integers,
-and the optional C++ endpoint API. Rebuild `ext-clickhouse-pdo` against this
-revision and use matching 1.6.x native extensions because both modules share
-C++ types.
-
-The submodule SHA is part of the extension source and release contract. New
-pins should prefer upstream tags. A post-tag pin must document the fixes it
-needs and pass the full PHP matrix. Source archives include the initialized
-submodule so PIE can build without running git commands.
-
-Starting with v1.6.4, `ext-clickhouse`, `ext-clickhouse-pdo`, and
-`clickhouse-laravel` share a release number. The bundled `clickhouse-cpp`
-library follows its own versioning.
-
-A dependency-only bug fix or security update can be a patch release. Observable
-protocol, type, or TLS changes require a minor release. PHP API or ABI breaks
-require a major release.
+Both PHP extensions share C++ types. Rebuild the PDO driver when changing
+the client revision or its build flags. The [release guide](https://github.com/lucasacoutinho/clickhouse-php/blob/main/RELEASING.md)
+explains how to update the pin.
 
 ## Testing
 

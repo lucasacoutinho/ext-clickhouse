@@ -1,6 +1,6 @@
 {
   "name": "lucasacoutinho/ext-clickhouse",
-  "description": "Native TCP ClickHouse client extension for PHP.",
+  "description": "PHP extension for ClickHouse. Read results in blocks and insert typed columns over native TCP.",
   "type": "php-ext",
   "license": "MIT",
   "require": {
