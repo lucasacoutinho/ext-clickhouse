@@ -96,7 +96,7 @@ if test "$PHP_CLICKHOUSE" != "no"; then
     clickhouse-cpp/clickhouse/types/type_parser.cpp \
     clickhouse-cpp/clickhouse/types/types.cpp \
     clickhouse-cpp/clickhouse/block.cpp \
-    clickhouse-cpp/clickhouse/client.cpp \
+    contrib_client.cpp \
     clickhouse-cpp/clickhouse/query.cpp"
 
   dnl Add SSL socket source when OpenSSL is available

@@ -6,7 +6,6 @@
 #include "clickhouse/columns/numeric.h"
 #include "clickhouse/columns/string.h"
 
-#include <algorithm>
 #include <cstddef>
 #include <string_view>
 #include <vector>
@@ -206,21 +205,23 @@ class RowTemplate
 {
   public:
     explicit RowTemplate(const clickhouse::Block &block)
-        : row_(zend_new_array(block.GetColumnCount())), slots_(block.GetColumnCount())
+        : row_(zend_new_array(block.GetColumnCount())), column_for_slot_(block.GetColumnCount())
     {
         zend_hash_real_init_mixed(row_);
 
         zval null_value;
         ZVAL_NULL(&null_value);
 
-        for (size_t c = 0; c < slots_.size(); ++c) {
+        for (size_t c = 0; c < block.GetColumnCount(); ++c) {
             const std::string &name = block.GetColumnName(c);
             zend_string *key = zend_string_init(name.data(), name.size(), 0);
             const zval *slot = zend_symtable_update(row_, key, &null_value);
             zend_string_release(key);
-            slots_[c] =
-                static_cast<uint32_t>(reinterpret_cast<const Bucket *>(slot) - row_->arData);
+            // Duplicate names keep their original position and the last column's value.
+            const auto index = reinterpret_cast<const Bucket *>(slot) - row_->arData;
+            column_for_slot_[index] = c;
         }
+        column_for_slot_.resize(zend_hash_num_elements(row_));
     }
 
     ~RowTemplate()
@@ -236,21 +237,14 @@ class RowTemplate
         return zend_array_dup(row_);
     }
 
-    uint32_t Slot(size_t c) const
+    const std::vector<size_t> &Columns() const
     {
-        return slots_[c];
-    }
-
-    /* With duplicate names the last column wins, and each slot must be written only once. */
-    bool OwnsSlot(size_t c) const
-    {
-        return std::find(slots_.begin() + static_cast<std::ptrdiff_t>(c) + 1, slots_.end(),
-                         slots_[c]) == slots_.end();
+        return column_for_slot_;
     }
 
   private:
     zend_array *row_;
-    std::vector<uint32_t> slots_;
+    std::vector<size_t> column_for_slot_;
 };
 
 using RowList = std::vector<zend_array *>;
@@ -323,9 +317,16 @@ void fill_column(const clickhouse::ColumnRef &column, const RowList &rows, uint3
         return fill_double<double>(column, rows, slot);
     case Type::String: {
         const auto *strings = static_cast<const clickhouse::ColumnString *>(column.get());
-        return fill_slots(rows, slot, [strings](size_t r, zval *out) {
+        // The preceding row owns the string. PHP separates it on modification.
+        zend_string *previous = nullptr;
+        return fill_slots(rows, slot, [strings, &previous](size_t r, zval *out) {
             const std::string_view value = strings->At(r);
-            ZVAL_STRINGL(out, value.data(), value.size());
+            if (previous && value == std::string_view(ZSTR_VAL(previous), ZSTR_LEN(previous))) {
+                ZVAL_STR_COPY(out, previous);
+            } else {
+                ZVAL_STRINGL(out, value.data(), value.size());
+                previous = Z_STR_P(out);
+            }
         });
     }
     default:
@@ -359,10 +360,9 @@ void php_clickhouse_block_append_rows(const clickhouse::Block &block, zval *rows
         zend_hash_next_index_insert_new(result, &row);
     }
 
-    for (size_t c = 0; c < block.GetColumnCount(); ++c) {
-        if (row_template.OwnsSlot(c)) {
-            fill_column(block[c], rows, row_template.Slot(c));
-        }
+    const auto &columns = row_template.Columns();
+    for (uint32_t slot = 0; slot < columns.size(); ++slot) {
+        fill_column(block[columns[slot]], rows, slot);
     }
 }
 

@@ -71,6 +71,10 @@ $client->selectByBlock('SELECT * FROM test', function (Block $block): void {
 
 ### Streaming a query
 
+Each 1.6.4 connection has a 64 KiB read buffer and a 64 KiB write buffer.
+A result block can be larger than either buffer. Use `max_block_size` in
+the query settings to request fewer rows per block.
+
 The pull-based cursor API requires version 1.6.4. On 1.6.3, use `selectByBlock()`.
 
 `beginSelect()` starts a query on this client. Each `nextBlock()` returns a
