@@ -177,7 +177,7 @@ The native image includes `clickhouse.so`. Use the [PDO image](https://github.co
 if you need both extensions.
 
 ```bash
-docker pull ghcr.io/lucasacoutinho/ext-clickhouse:php8.5-v1.6.3
+docker pull ghcr.io/lucasacoutinho/ext-clickhouse:php8.5-v1.6.4
 ```
 
 To build your own image, run `docker build --build-arg PHP_VERSION=8.6 -t ext-clickhouse .`
@@ -185,8 +185,9 @@ from the extension directory.
 
 ## Bundled clickhouse-cpp
 
-This checkout pins [`14782ab`](https://github.com/ClickHouse/clickhouse-cpp/commit/14782abaec50af8a81e6d4f47b434fac0fc77948).
-The library reports version 2.6.2. Check the embedded version with
+This release bundles [`d06c95b`](https://github.com/ClickHouse/clickhouse-cpp/commit/d06c95b1750a2f7d8fadc387fd5ab8bb5e85b00d)
+for fixes to packet decoding and `FixedString` size validation. The library
+reports version 2.6.2. Check the embedded version with
 `php --ri clickhouse`.
 
 Both PHP extensions share C++ types. Rebuild the PDO driver when changing
